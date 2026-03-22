@@ -1,0 +1,13 @@
+services:
+  proxnut-manager:
+    build: .
+    container_name: proxnut-manager
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config:/config
+      - /dev/bus/usb:/dev/bus/usb
+    environment:
+      - CONFIG_PATH=/config/config.yaml

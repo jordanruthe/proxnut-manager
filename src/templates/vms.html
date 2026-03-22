@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+
+{# Auto-refresh every 5 seconds #}
+<div id="auto-refresh" hx-get="/vms" hx-trigger="every 5s, force-refresh from:body" hx-target=".main" hx-swap="outerHTML" hx-select=".main" hx-push-url="false" style="display:none"></div>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+    <div class="card-title" style="margin-bottom:0">Virtual Machines</div>
+    <button class="btn"
+      hx-post="/api/vms/refresh"
+      hx-on::after-request="htmx.trigger(document.body, 'force-refresh')"
+      onclick="this.textContent='...'">
+      ↻ Refresh
+    </button>
+  </div>
+  {% if proxmox_error %}
+    <div style="color:var(--red); font-size:12px;">{{ proxmox_error }}</div>
+  {% elif vms %}
+  <table>
+    <thead>
+      <tr>
+        <th>VMID</th>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Boot Order</th>
+        <th>Startup Delay</th>
+        <th>Auto-Boot</th>
+        <th>Excluded</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for vm in vms %}
+      {% include "vm_row.html" %}
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div style="color:var(--muted); font-size:12px;">No VMs found</div>
+  {% endif %}
+</div>
+
+<script>
+function saveBootConfig(vmid, btn) {
+  const row = document.getElementById('vm-row-' + vmid);
+  const order = parseInt(row.querySelector('.boot-order-input').value);
+  const delay = parseInt(row.querySelector('.delay-input').value);
+  const autoboot = row.querySelector('.autoboot-input').checked;
+  btn.textContent = '...';
+  fetch('/api/vms/' + vmid + '/boot-config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({boot_order: order, startup_delay: delay, startup_enabled: autoboot})
+  }).then(r => {
+    if (r.ok) {
+      htmx.ajax('GET', '/vms/' + vmid + '/row', {target: '#vm-row-' + vmid, swap: 'outerHTML'});
+    } else {
+      r.json().then(j => {
+        btn.title = j.detail || 'Error';
+        btn.textContent = 'Error';
+        setTimeout(() => { btn.textContent = 'Save'; btn.title = ''; }, 3000);
+      });
+    }
+  }).catch(() => {
+    btn.textContent = 'Error';
+    setTimeout(() => btn.textContent = 'Save', 3000);
+  });
+}
+
+// Pause auto-refresh while a boot-config input is focused to avoid resetting edits
+document.addEventListener('focusin', e => {
+  if (e.target.matches('.boot-order-input, .delay-input')) {
+    htmx.find('#auto-refresh').removeAttribute('hx-trigger');
+  }
+});
+document.addEventListener('focusout', e => {
+  if (e.target.matches('.boot-order-input, .delay-input')) {
+    htmx.find('#auto-refresh').setAttribute('hx-trigger', 'every 5s, force-refresh from:body');
+    htmx.process(htmx.find('#auto-refresh'));
+  }
+});
+</script>
+
+{% endblock %}

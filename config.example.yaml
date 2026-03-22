@@ -1,0 +1,51 @@
+nut:
+  host: "192.168.1.1"        # IP/hostname of your NUT server (Proxmox host)
+  port: 3493
+  ups_name: "ups"             # Name of your UPS in NUT (check with `upsc -l`)
+  username: ""                # Optional NUT auth username
+  password: ""                # Optional NUT auth password
+  polling_interval: 10        # Seconds between UPS polls
+
+thresholds:
+  brownout_duration: 300          # Seconds on battery before treating as full outage
+  warning_battery_pct: 50         # Send warning notification at this battery %
+  critical_battery_pct: 20        # Send critical notification at this battery %
+  shutdown_battery_pct: 15        # Initiate shutdown sequence at this battery %
+  shutdown_runtime_secs: 300      # Also shutdown if estimated runtime drops below this (seconds)
+  power_stability_duration: 120   # Seconds of stable power before restarting VMs
+
+proxmox:
+  host: "https://192.168.1.1:8006"
+  user: "root@pam"
+  token_name: "proxnut"       # API token name (create in Proxmox UI: Datacenter > API Tokens)
+  token_value: ""             # API token value
+  node: "proxmox"             # Proxmox node name
+  verify_ssl: false           # Set true if using a valid SSL certificate
+
+k3s:
+  enabled: false
+  kubeconfig: "/config/kubeconfig"   # Path to kubeconfig file inside the container
+  nodes: []                           # List of node names to cordon/drain; empty = all nodes
+
+notifications:
+  apprise_urls:
+    # Add Apprise-compatible URLs. Examples:
+    # - "ntfy://your-topic"
+    # - "slack://tokenA/tokenB/tokenC"
+    # - "mailto://user:pass@gmail.com"
+  events:
+    power_outage: true
+    power_restored: true
+    battery_warning: true
+    battery_critical: true
+    shutdown_initiated: true
+    vm_shutdown: true
+    vm_started: true
+    k3s_drained: true
+    brownout_detected: true
+    power_stable: true
+
+vms:
+  shutdown_order: "auto"       # "auto" = reverse Proxmox startup order; or list of VMIDs: [101, 100, 200]
+  startup_delay_override: null # null = use Proxmox startup delays; or integer seconds to use for all
+  exclude_vmids: []            # VMIDs to never automatically shut down

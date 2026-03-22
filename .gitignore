@@ -1,0 +1,30 @@
+# Config with secrets (tokens, passwords, session secret)
+config/config.yaml
+
+# NUT credentials
+nut/upsd.users
+
+# Environment files
+.env
+
+# HAR captures (may contain auth tokens / session cookies)
+*.har
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/

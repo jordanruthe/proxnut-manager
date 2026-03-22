@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+
+{# Auto-refresh every 5 seconds #}
+<div id="auto-refresh" hx-get="/events" hx-trigger="every 5s" hx-target=".main" hx-swap="outerHTML" hx-select=".main" hx-push-url="false" style="display:none"></div>
+
+<div class="card">
+  <div class="card-title">Event Log</div>
+  {% if events %}
+    {% for e in events %}
+    <div class="log-entry log-{{ e.level }}">
+      <span class="log-ts">{{ e.ts }}</span>
+      <span class="log-event">[{{ e.event }}]</span>
+      <span class="log-msg">{{ e.message }}</span>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div style="color:var(--muted); font-size:12px;">No events yet</div>
+  {% endif %}
+</div>
+
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block content %}
+
+{# Auto-refresh every 5 seconds #}
+<div id="auto-refresh" hx-get="/" hx-trigger="every 5s" hx-target=".main" hx-swap="outerHTML" hx-select=".main" hx-push-url="false" style="display:none"></div>
+
+{# ── Power state banner ──────────────────────────────────────────────── #}
+{% if nut_error %}
+<div class="error-banner">NUT connection error: {{ nut_error }}</div>
+{% endif %}
+
+<div style="display:flex; align-items:center; gap:1rem; margin-bottom:1.25rem; flex-wrap:wrap;">
+  <div>
+    <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em;">Power State</div>
+    {% if power_state == "ONLINE" %}
+      <span class="badge badge-green">{{ power_state }}</span>
+    {% elif power_state == "BROWNOUT" %}
+      <span class="badge badge-yellow">{{ power_state }}</span>
+    {% elif power_state == "OUTAGE" %}
+      <span class="badge badge-red">{{ power_state }}</span>
+    {% elif power_state == "RECOVERING" %}
+      <span class="badge badge-orange">{{ power_state }}</span>
+    {% else %}
+      <span class="badge badge-gray">{{ power_state }}</span>
+    {% endif %}
+  </div>
+  {% if ups %}
+  <div>
+    <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em;">UPS Status</div>
+    <span class="badge {% if ups.online %}badge-green{% else %}badge-red{% endif %}">{{ ups.ups_status or "—" }}</span>
+  </div>
+  {% endif %}
+</div>
+
+{# ── UPS stats ────────────────────────────────────────────────────────── #}
+<div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:1rem; margin-bottom:1rem;">
+  <div class="card">
+    <div class="card-title">Battery</div>
+    {% if ups and ups.battery_charge is not none %}
+      <div class="stat">
+        <span class="value {% if ups.battery_charge <= 20 %}style="color:var(--red)"{% elif ups.battery_charge <= 50 %}style="color:var(--yellow)"{% endif %}">
+          {{ ups.battery_charge | int }}
+        </span><span class="unit">%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:{{ ups.battery_charge }}%; background:{% if ups.battery_charge <= 20 %}var(--red){% elif ups.battery_charge <= 50 %}var(--yellow){% else %}var(--green){% endif %};"></div>
+      </div>
+    {% else %}
+      <div style="color:var(--muted)">—</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Est. Runtime</div>
+    {% if ups and ups.battery_runtime is not none %}
+      {% set mins = (ups.battery_runtime / 60) | int %}
+      {% set secs = (ups.battery_runtime % 60) | int %}
+      <div class="stat">
+        <span class="value">{{ mins }}</span><span class="unit">m</span>
+        <span class="value">{{ secs }}</span><span class="unit">s</span>
+      </div>
+    {% else %}
+      <div style="color:var(--muted)">—</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">UPS Load</div>
+    {% if ups and ups.ups_load is not none %}
+      <div class="stat">
+        <span class="value">{{ ups.ups_load | int }}</span><span class="unit">%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:{{ ups.ups_load }}%; background:{% if ups.ups_load >= 90 %}var(--red){% elif ups.ups_load >= 70 %}var(--yellow){% else %}var(--blue){% endif %};"></div>
+      </div>
+    {% else %}
+      <div style="color:var(--muted)">—</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">Running VMs</div>
+    {% if running_vm_count is not none %}
+      <div class="stat">
+        <span class="value">{{ running_vm_count }}</span>
+      </div>
+    {% else %}
+      <div style="color:var(--muted)">—</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:1rem;">
+  <div class="card">
+    <div class="card-title">Input / Output Voltage</div>
+    {% if ups %}
+      <div class="flex gap1">
+        <div style="flex:1">
+          <div style="font-size:11px; color:var(--muted);">Input</div>
+          <div style="font-size:18px; font-weight:600;">{{ ups.input_voltage | int if ups.input_voltage is not none else "—" }}<span style="font-size:12px; color:var(--muted)"> V</span></div>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:11px; color:var(--muted);">Output</div>
+          <div style="font-size:18px; font-weight:600;">{{ ups.output_voltage | int if ups.output_voltage is not none else "—" }}<span style="font-size:12px; color:var(--muted)"> V</span></div>
+        </div>
+      </div>
+    {% else %}
+      <div style="color:var(--muted)">—</div>
+    {% endif %}
+  </div>
+
+  {% if k3s_enabled %}
+  <div class="card">
+    <div class="card-title">k3s Nodes</div>
+    {% if k3s_error %}
+      <div style="color:var(--red); font-size:12px;">{{ k3s_error }}</div>
+    {% elif k3s_nodes %}
+      {% for node in k3s_nodes %}
+      <div style="display:flex; align-items:center; gap:0.5rem; padding:4px 0; {% if not loop.last %}border-bottom:1px solid var(--border);{% endif %}">
+        <span class="badge {% if node.ready %}badge-green{% else %}badge-red{% endif %}">{{ "READY" if node.ready else "NOT READY" }}</span>
+        {% if node.unschedulable %}<span class="badge badge-yellow">CORDONED</span>{% endif %}
+        <span style="font-size:12px; flex:1;">{{ node.name }}</span>
+        {% set pod_count = pods_by_node.get(node.name, 0) %}
+        <span style="font-size:12px; color:var(--muted);">{{ pod_count }} pod{{ "s" if pod_count != 1 else "" }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="color:var(--muted); font-size:12px;">No nodes found</div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}

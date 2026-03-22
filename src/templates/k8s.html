@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if not k3s_enabled %}
+<div class="warning-banner">Kubernetes integration is not enabled. Enable it in <a href="/settings">Settings</a>.</div>
+{% else %}
+
+{# Auto-refresh: polls the lightweight fragment endpoint every 10s #}
+<div id="pods-content"
+     hx-get="/k8s/pods"
+     hx-trigger="every 10s"
+     hx-target="#pods-content"
+     hx-swap="innerHTML">
+  {% include "k8s_pods_fragment.html" %}
+</div>
+
+{% endif %}
+{% endblock %}

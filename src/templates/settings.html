@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% if request.query_params.get('first_run') %}
+<div class="warning-banner">
+  No configuration file was found. Please fill in the settings below and click <strong>Save Settings</strong> to get started.
+</div>
+{% endif %}
+
+{% if request.query_params.get('saved') %}
+<div class="success-banner">Settings saved and reloaded successfully.</div>
+{% endif %}
+
+<form method="post" action="/settings">
+
+  {# ── General ───────────────────────────────────────────────────────── #}
+  <div class="section-header">General</div>
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Log Level</label>
+      <select name="log_level">
+        {% for level in ["DEBUG", "INFO", "WARNING", "ERROR"] %}
+        <option value="{{ level }}" {% if config.log_level == level %}selected{% endif %}>{{ level }}</option>
+        {% endfor %}
+      </select>
+      <div class="form-hint">DEBUG logs all API calls to NUT and Proxmox</div>
+    </div>
+  </div>
+
+  {# ── NUT ──────────────────────────────────────────────────────────── #}
+  <div class="section-header">NUT Connection</div>
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Host</label>
+      <input type="text" name="nut_host" value="{{ config.nut.host }}" placeholder="192.168.1.1" />
+      <div class="form-hint">IP or hostname of the Proxmox host running NUT server</div>
+    </div>
+    <div class="form-group">
+      <label>Port</label>
+      <input type="number" name="nut_port" value="{{ config.nut.port }}" />
+    </div>
+    <div class="form-group">
+      <label>UPS Name</label>
+      <input type="text" name="nut_ups_name" value="{{ config.nut.ups_name }}" placeholder="ups" />
+      <div class="form-hint">Check with <code>upsc -l &lt;host&gt;</code></div>
+    </div>
+    <div class="form-group">
+      <label>Username (optional)</label>
+      <input type="text" name="nut_username" value="{{ config.nut.username }}" />
+    </div>
+    <div class="form-group">
+      <label>Password (optional)</label>
+      <input type="password" name="nut_password" value="{{ config.nut.password }}" />
+    </div>
+    <div class="form-group">
+      <label>Polling Interval (seconds)</label>
+      <input type="number" name="nut_polling_interval" value="{{ config.nut.polling_interval }}" min="1" />
+    </div>
+  </div>
+
+  {# ── Thresholds ────────────────────────────────────────────────────── #}
+  <div class="section-header">Power Thresholds</div>
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Brownout Duration (seconds)</label>
+      <input type="number" name="brownout_duration" value="{{ config.thresholds.brownout_duration }}" min="0" />
+      <div class="form-hint">How long on battery before treating as full outage</div>
+    </div>
+    <div class="form-group">
+      <label>Warning Battery %</label>
+      <input type="number" name="warning_battery_pct" value="{{ config.thresholds.warning_battery_pct }}" min="0" max="100" />
+    </div>
+    <div class="form-group">
+      <label>Critical Battery %</label>
+      <input type="number" name="critical_battery_pct" value="{{ config.thresholds.critical_battery_pct }}" min="0" max="100" />
+    </div>
+    <div class="form-group">
+      <label>Shutdown Battery %</label>
+      <input type="number" name="shutdown_battery_pct" value="{{ config.thresholds.shutdown_battery_pct }}" min="0" max="100" />
+      <div class="form-hint">Trigger shutdown below this battery level</div>
+    </div>
+    <div class="form-group">
+      <label>Shutdown Runtime (seconds)</label>
+      <input type="number" name="shutdown_runtime_secs" value="{{ config.thresholds.shutdown_runtime_secs }}" min="0" />
+      <div class="form-hint">Trigger shutdown if runtime falls below this</div>
+    </div>
+    <div class="form-group">
+      <label>Power Stability Duration (seconds)</label>
+      <input type="number" name="power_stability_duration" value="{{ config.thresholds.power_stability_duration }}" min="0" />
+      <div class="form-hint">Seconds of stable power before restarting VMs</div>
+    </div>
+  </div>
+
+  {# ── Proxmox ───────────────────────────────────────────────────────── #}
+  <div class="section-header">Proxmox</div>
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Host URL</label>
+      <input type="text" name="proxmox_host" value="{{ config.proxmox.host }}" placeholder="https://192.168.1.1:8006" />
+    </div>
+    <div class="form-group">
+      <label>User</label>
+      <input type="text" name="proxmox_user" value="{{ config.proxmox.user }}" placeholder="root@pam" />
+    </div>
+    <div class="form-group">
+      <label>Node Name</label>
+      <input type="text" name="proxmox_node" value="{{ config.proxmox.node }}" placeholder="proxmox" />
+    </div>
+    <div class="form-group">
+      <label>API Token Name</label>
+      <input type="text" name="proxmox_token_name" value="{{ config.proxmox.token_name }}" placeholder="proxnut" />
+      <div class="form-hint">Create in Proxmox: Datacenter → API Tokens</div>
+    </div>
+    <div class="form-group">
+      <label>API Token Value</label>
+      <input type="password" name="proxmox_token_value" value="" placeholder="Leave blank to keep current" />
+    </div>
+    <div class="form-group" style="padding-top:1.5rem;">
+      <div class="form-check">
+        <input type="checkbox" id="proxmox_verify_ssl" name="proxmox_verify_ssl" {% if config.proxmox.verify_ssl %}checked{% endif %} />
+        <label for="proxmox_verify_ssl">Verify SSL Certificate</label>
+      </div>
+    </div>
+  </div>
+
+  {# ── k3s ──────────────────────────────────────────────────────────── #}
+  <div class="section-header">k3s / Kubernetes</div>
+  <div class="grid-3">
+    <div class="form-group" style="padding-top:1.5rem;">
+      <div class="form-check">
+        <input type="checkbox" id="k3s_enabled" name="k3s_enabled" {% if config.k3s.enabled %}checked{% endif %} />
+        <label for="k3s_enabled">Enable k3s Integration</label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>API URL</label>
+      <input type="text" name="k3s_api_url" value="{{ config.k3s.api_url }}" placeholder="https://k3s-host:6443" />
+      <div class="form-hint">k3s API server address</div>
+    </div>
+    <div class="form-group">
+      <label>Service Account Token</label>
+      <input type="password" name="k3s_token" placeholder="leave blank to keep existing" />
+      <div class="form-hint">Bearer token from the proxnut-manager service account</div>
+    </div>
+    <div class="form-group" style="padding-top:1.5rem;">
+      <div class="form-check">
+        <input type="checkbox" id="k3s_verify_ssl" name="k3s_verify_ssl" {% if config.k3s.verify_ssl %}checked{% endif %} />
+        <label for="k3s_verify_ssl">Verify SSL Certificate</label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Node Names (comma-separated, empty = all)</label>
+      <input type="text" name="k3s_nodes" value="{{ config.k3s.nodes | join(', ') }}" placeholder="node1, node2" />
+    </div>
+  </div>
+
+  <details style="margin-top:0.75rem;">
+    <summary style="font-size:12px; color:var(--muted); cursor:pointer; user-select:none;">k3s Setup — apply this manifest to your cluster</summary>
+    <div style="margin-top:0.75rem;">
+      <div style="font-size:12px; color:var(--muted); margin-bottom:0.5rem;">1. Apply the manifest:</div>
+      <pre style="background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:0.75rem; font-size:11px; overflow-x:auto; white-space:pre;">apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: proxnut-manager
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: proxnut-manager
+rules:
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: proxnut-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: proxnut-manager
+subjects:
+- kind: ServiceAccount
+  name: proxnut-manager
+  namespace: kube-system</pre>
+      <div style="font-size:12px; color:var(--muted); margin:0.75rem 0 0.5rem;">2. Get the token:</div>
+      <pre style="background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:0.75rem; font-size:11px;">kubectl -n kube-system create token proxnut-manager --duration=87600h</pre>
+    </div>
+  </details>
+
+  {# ── Notifications ────────────────────────────────────────────────── #}
+  <div class="section-header">Notifications</div>
+  <div class="grid-2">
+    <div class="form-group">
+      <label>Apprise URLs (one per line)</label>
+      <textarea name="apprise_urls" rows="6" placeholder="ntfy://your-topic&#10;slack://tokenA/tokenB/tokenC">{{ config.notifications.apprise_urls | join('\n') }}</textarea>
+      <div class="form-hint">Supports any Apprise-compatible URL. See <a href="https://github.com/caronc/apprise/wiki" target="_blank">Apprise wiki</a>.</div>
+      <div style="margin-top:0.75rem;">
+        <button type="button" class="btn btn-secondary"
+          hx-post="/api/notifications/test"
+          hx-include="[name='apprise_urls']"
+          hx-target="#notif-test-result"
+          hx-swap="innerHTML">Send Test Notification</button>
+        <span id="notif-test-result" style="margin-left:0.75rem; font-size:12px;"></span>
+      </div>
+    </div>
+    <div>
+      <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:0.5rem;">Events to notify</label>
+      {% set events = [
+        ("event_power_outage",       "power_outage",       "Power Outage"),
+        ("event_power_restored",     "power_restored",     "Power Restored"),
+        ("event_battery_warning",    "battery_warning",    "Battery Warning"),
+        ("event_battery_critical",   "battery_critical",   "Battery Critical"),
+        ("event_shutdown_initiated", "shutdown_initiated", "Shutdown Initiated"),
+        ("event_vm_shutdown",        "vm_shutdown",        "VM Shutdown"),
+        ("event_vm_started",         "vm_started",         "VM Started"),
+        ("event_k3s_drained",        "k3s_drained",        "k3s Nodes Drained"),
+        ("event_brownout_detected",  "brownout_detected",  "Brownout Detected"),
+        ("event_power_stable",       "power_stable",       "Power Stable"),
+      ] %}
+      {% for input_name, attr, label in events %}
+      <div class="form-check">
+        <input type="checkbox" id="{{ input_name }}" name="{{ input_name }}"
+          {% if config.notifications.events | attr(attr) %}checked{% endif %} />
+        <label for="{{ input_name }}">{{ label }}</label>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# ── VMs ──────────────────────────────────────────────────────────── #}
+  <div class="section-header">VM Shutdown / Startup</div>
+  <div class="grid-3">
+    <div class="form-group">
+      <label>Shutdown Order</label>
+      <input type="text" name="shutdown_order"
+        value="{% if config.vms.shutdown_order == 'auto' %}auto{% else %}{{ config.vms.shutdown_order | join(', ') }}{% endif %}"
+        placeholder="auto" />
+      <div class="form-hint">"auto" = reverse Proxmox boot order, or comma-separated VMIDs</div>
+    </div>
+    <div class="form-group">
+      <label>Startup Delay Override (seconds)</label>
+      <input type="number" name="startup_delay_override"
+        value="{{ config.vms.startup_delay_override if config.vms.startup_delay_override is not none else '' }}"
+        placeholder="Leave blank to use Proxmox delays" min="0" />
+    </div>
+    <div class="form-group">
+      <label>Excluded VMIDs (comma-separated)</label>
+      <input type="text" name="exclude_vmids"
+        value="{{ config.vms.exclude_vmids | join(', ') }}"
+        placeholder="101, 200" />
+      <div class="form-hint">These VMs will never be automatically shut down</div>
+    </div>
+  </div>
+
+  <div style="margin-top:1.5rem; padding-bottom:2rem;">
+    <button type="submit" class="btn btn-primary">Save Settings</button>
+  </div>
+
+</form>
+{% endblock %}

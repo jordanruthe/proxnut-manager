@@ -1,0 +1,14 @@
+fastapi==0.115.5
+itsdangerous==2.2.0
+uvicorn[standard]==0.32.1
+jinja2==3.1.4
+python-multipart==0.0.17
+pydantic==2.10.3
+pydantic-settings==2.6.1
+pyyaml==6.0.2
+proxmoxer==2.0.1
+requests==2.32.3
+kubernetes==31.0.0
+apprise==1.9.1
+aiofiles==24.1.0
+httpx==0.28.1

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>proxnut-manager</title>
+  <script src="https://unpkg.com/htmx.org@2.0.3/dist/htmx.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3352;
+      --text: #e2e8f0;
+      --muted: #8892a4;
+      --accent: #6366f1;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+      --blue: #3b82f6;
+    }
+    body { background: var(--bg); color: var(--text); font-family: ui-monospace, 'Cascadia Code', monospace; font-size: 14px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    nav {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      height: 48px;
+      gap: 2rem;
+    }
+    nav .brand { font-weight: 700; color: var(--text); font-size: 15px; letter-spacing: 0.03em; }
+    nav .brand span { color: var(--accent); }
+    nav a { color: var(--muted); font-size: 13px; }
+    nav a.active, nav a:hover { color: var(--text); }
+
+    .main { max-width: 1300px; margin: 0 auto; padding: 1.5rem; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+    }
+    .card-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .badge-green  { background: #14532d; color: #4ade80; }
+    .badge-yellow { background: #713f12; color: #fde047; }
+    .badge-orange { background: #7c2d12; color: #fdba74; }
+    .badge-red    { background: #7f1d1d; color: #fca5a5; }
+    .badge-blue   { background: #1e3a5f; color: #93c5fd; }
+    .badge-gray   { background: #1e293b; color: #94a3b8; }
+
+    .stat { margin-bottom: 0.5rem; }
+    .stat .label { color: var(--muted); font-size: 12px; }
+    .stat .value { font-size: 22px; font-weight: 600; }
+    .stat .unit  { font-size: 13px; color: var(--muted); margin-left: 2px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 0 0.5rem 0.5rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface2); }
+
+    .btn {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: inherit;
+    }
+    .btn:hover { background: var(--border); }
+    .btn-red { border-color: #7f1d1d; background: #450a0a; color: #fca5a5; }
+    .btn-red:hover { background: #7f1d1d; }
+    .btn-green { border-color: #14532d; background: #052e16; color: #4ade80; }
+    .btn-green:hover { background: #14532d; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 6px 18px; font-size: 13px; }
+    .btn-primary:hover { background: #4f52d6; }
+
+    .log-entry { font-size: 12px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+    .log-entry:last-child { border: none; }
+    .log-ts { color: var(--muted); margin-right: 0.5rem; }
+    .log-event { color: var(--accent); margin-right: 0.5rem; }
+    .log-msg { color: var(--text); }
+    .log-error .log-msg { color: var(--red); }
+    .log-warning .log-msg { color: var(--yellow); }
+
+    .error-banner {
+      background: #450a0a;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 13px;
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--surface2);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.3s;
+    }
+
+    .section-header {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 1.5rem 0 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .form-group textarea { resize: vertical; min-height: 80px; }
+    .form-check { display: flex; align-items: center; gap: 8px; margin-bottom: 0.5rem; }
+    .form-check input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; }
+    .form-check label { font-size: 13px; color: var(--text); cursor: pointer; }
+    .form-hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .success-banner {
+      background: #052e16;
+      border: 1px solid #14532d;
+      color: #4ade80;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 13px;
+    }
+
+    .warning-banner {
+      background: #422006;
+      border: 1px solid #78350f;
+      color: #fcd34d;
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      margin-bottom: 1rem;
+      font-size: 13px;
+    }
+
+    .mt1 { margin-top: 0.5rem; }
+    .mt2 { margin-top: 1rem; }
+    .mt3 { margin-top: 1.5rem; }
+    .flex { display: flex; }
+    .gap1 { gap: 0.5rem; }
+    .items-center { align-items: center; }
+    .flex-1 { flex: 1; }
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="brand">prox<span>nut</span>-manager</span>
+    <a href="/" class="{{ 'active' if request.url.path == '/' else '' }}">Dashboard</a>
+    <a href="/vms" class="{{ 'active' if request.url.path == '/vms' else '' }}">VMs</a>
+    <a href="/k8s" class="{{ 'active' if request.url.path == '/k8s' else '' }}">Kubernetes</a>
+    <a href="/events" class="{{ 'active' if request.url.path == '/events' else '' }}">Events</a>
+    <a href="/settings" class="{{ 'active' if request.url.path == '/settings' else '' }}">Settings</a>
+    <a href="/logout" style="margin-left:auto;">Logout</a>
+  </nav>
+  <div class="main">
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>
